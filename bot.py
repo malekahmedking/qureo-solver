@@ -15,7 +15,7 @@ from telegram.ext import (
 
 load_dotenv()
 
-import db  # noqa: E402  (بعد load_dotenv عشان DB_PATH)
+import db  # noqa: E402
 import solver  # noqa: E402
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
@@ -26,8 +26,7 @@ PRICE_TEXT = os.environ.get("PRICE_TEXT", "المبلغ")
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("bot")
-
-_locks = {}  # قفل لكل مستخدم عشان مفيش تنفيذين في نفس الوقت
+_locks = {}
 
 
 def lock_for(user_id):
@@ -41,10 +40,10 @@ def is_admin(tg_id):
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     db.get_or_create_user(update.effective_user.id)
     await update.message.reply_text(
-        "أهلاً! أول %d فصول مجاناً.\n\n"
+        "أهلاً! أول %d فصول متاحة مجاناً.\n\n"
         "1) اكتب: /account اسم_المستخدم_على_الموقع\n"
-        "2) اكتب: /solve عشان نبدأ\n"
-        "3) /status لمتابعة التقدم" % FREE_CHAPTERS
+        "2) اكتب: /solve لبدء العملية\n"
+        "3) اكتب: /status لمتابعة حسابك" % FREE_CHAPTERS
     )
 
 
@@ -54,25 +53,25 @@ async def account(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await update.message.reply_text("اكتب كده: /account اسم_المستخدم")
         return
     db.set_site_username(user["id"], context.args[0][:100])
-    await update.message.reply_text("تمام، اتسجّل الحساب. اكتب /solve عشان نبدأ.")
+    await update.message.reply_text("تمام، اتسجّل اسم الحساب. اكتب /solve للمتابعة.")
 
 
 async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = db.get_or_create_user(update.effective_user.id)
-    state = "مفتوح بالكامل ✅" if user["paid"] else f"مجاني ({FREE_CHAPTERS} فصول)"
+    state = "اشتراك كامل مفعّل ✅" if user["paid"] else f"مجاني ({FREE_CHAPTERS} فصول)"
     await update.message.reply_text(
-        f"الفصول المنفذة: {user['chapters_done']}\nالحالة: {state}"
+        f"الفصول المسجلة: {user['chapters_done']}\nالحالة: {state}"
     )
 
 
 async def send_payment_info(message, user):
     code = db.get_or_create_pay_code(user["id"])
     await message.reply_text(
-        f"خلّصت الفصول المجانية ({FREE_CHAPTERS}).\n\n"
-        f"لو عايز تكمّل:\n"
+        f"انتهت الفصول المجانية ({FREE_CHAPTERS}).\n\n"
+        f"للاشتراك الكامل:\n"
         f"1) حوّل {PRICE_TEXT} على فودافون كاش: {VODAFONE_NUMBER}\n"
         f"2) كود حسابك: {code}\n"
-        f"3) ابعت هنا صورة التحويل وبعدها هنفتحلك الحساب."
+        "3) ابعت صورة التحويل هنا لمراجعتها."
     )
 
 
@@ -83,46 +82,30 @@ async def solve(update: Update, context: ContextTypes.DEFAULT_TYPE):
         return
 
     async with lock_for(user["id"]):
-        while True:
-            user = db.get_user(user["id"])
-            if not db.can_solve(user, FREE_CHAPTERS):
-                await send_payment_info(update.message, user)
-                return
-            chapter_no = user["chapters_done"] + 1
-            try:
-                msg = await asyncio.to_thread(
-                    solver.run_chapter, user["site_username"], chapter_no
-                )
-            except solver.NoMoreChapters:
-                await update.message.reply_text("خلّصنا كل الفصول 🎉")
-                return
-            except Exception:
-                log.exception("solver failed")
-                await update.message.reply_text(
-                    "حصلت مشكلة وإحنا بنحل الفصل. جرّب /solve تاني بعد شوية."
-                )
-                return
-            db.record_chapter(user["id"])
-            await update.message.reply_text(f"✅ {msg}")
+        user = db.get_user(user["id"])
+        if not db.can_solve(user, FREE_CHAPTERS):
+            await send_payment_info(update.message, user)
+            return
+        await update.message.reply_text(
+            "تم قبول طلبك ضمن صلاحية حسابك. ربط تنفيذ المحتوى بالموقع الخارجي يحتاج تكاملًا معتمدًا ومراجعًا؛ المنفّذ الحالي تجريبي وليس حلّالًا فعليًا."
+        )
 
 
 async def on_payment_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = db.get_or_create_user(update.effective_user.id)
     code = db.pending_code_for(user["id"])
     if not code:
-        await update.message.reply_text("مفيش كود دفع على حسابك لسه. اكتب /solve الأول.")
+        await update.message.reply_text("مفيش كود دفع معلّق. اكتب /solve الأول.")
         return
     tg = update.effective_user
     caption = (
-        f"طلب فتح حساب\nالاسم: {tg.full_name}\nTelegram ID: {tg.id}\n"
+        f"طلب اشتراك\nالاسم: {tg.full_name}\nTelegram ID: {tg.id}\n"
         f"الكود: {code}"
     )
-    kb = InlineKeyboardMarkup(
-        [[
-            InlineKeyboardButton("✅ قبول", callback_data=f"ok:{code}"),
-            InlineKeyboardButton("❌ رفض", callback_data=f"no:{code}"),
-        ]]
-    )
+    kb = InlineKeyboardMarkup([[
+        InlineKeyboardButton("✅ قبول الاشتراك", callback_data=f"ok:{code}"),
+        InlineKeyboardButton("❌ رفض", callback_data=f"no:{code}"),
+    ]])
     if update.message.photo:
         await context.bot.send_photo(
             ADMIN_ID, update.message.photo[-1].file_id, caption=caption, reply_markup=kb
@@ -131,14 +114,14 @@ async def on_payment_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await context.bot.send_document(
             ADMIN_ID, update.message.document.file_id, caption=caption, reply_markup=kb
         )
-    await update.message.reply_text("استلمنا صورة التحويل، هنراجعها ونفتحلك الحساب.")
+    await update.message.reply_text("استلمنا إثبات التحويل، وسيتم مراجعته.")
 
 
 async def _approve(context, code):
     user = db.approve_code(code)
     if user:
         await context.bot.send_message(
-            user["tg_id"], "تم فتح حسابك بالكامل ✅ اكتب /solve لتكمّل."
+            user["tg_id"], "تم تفعيل اشتراكك الكامل، وأصبحت صلاحية كل الفصول متاحة لحسابك."
         )
     return user
 
@@ -147,8 +130,7 @@ async def _reject(context, code):
     user = db.reject_code(code)
     if user:
         await context.bot.send_message(
-            user["tg_id"],
-            "ما قدرناش نتأكد من التحويل. ابعت صورة أوضح أو كلّمنا.",
+            user["tg_id"], "لم يتم اعتماد إثبات التحويل. تواصل مع الإدارة للمراجعة."
         )
     return user
 
@@ -171,10 +153,54 @@ async def approve_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     if not is_admin(update.effective_user.id):
         return
     if not context.args:
-        await update.message.reply_text("اكتب: /approve الكود")
+        await update.message.reply_text("اكتب: /approve كود_الدفع")
         return
     user = await _approve(context, context.args[0])
-    await update.message.reply_text("اتفتح الحساب ✅" if user else "كود غلط أو اتستخدم قبل كده.")
+    await update.message.reply_text("اتفتح الاشتراك الكامل ✅" if user else "الكود غير صالح أو مستخدم.")
+
+
+async def grant_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        return
+    if not context.args or not context.args[0].isdigit():
+        await update.message.reply_text("استخدم: /grant Telegram_ID")
+        return
+    user = db.get_user_by_tg_id(int(context.args[0]))
+    if not user:
+        await update.message.reply_text("مش لاقي طالب بالـ Telegram ID ده.")
+        return
+    db.set_paid(user["id"], True)
+    await update.message.reply_text(f"تم تفعيل الاشتراك الكامل للطالب {user['tg_id']}.")
+
+
+async def revoke_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        return
+    if not context.args or not context.args[0].isdigit():
+        await update.message.reply_text("استخدم: /revoke Telegram_ID")
+        return
+    user = db.get_user_by_tg_id(int(context.args[0]))
+    if not user:
+        await update.message.reply_text("مش لاقي طالب بالـ Telegram ID ده.")
+        return
+    db.set_paid(user["id"], False)
+    await update.message.reply_text(f"تم إيقاف الاشتراك الكامل للطالب {user['tg_id']}.")
+
+
+async def users_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        return
+    users = db.list_users(limit=30)
+    if not users:
+        await update.message.reply_text("مفيش طلاب مسجلين لسه.")
+        return
+    lines = ["آخر الطلاب المسجلين:"]
+    for user in users:
+        status_text = "كامل" if user["paid"] else "مجاني"
+        lines.append(
+            f"ID: {user['tg_id']} | @{user['site_username'] or 'غير مسجل'} | {status_text} | فصول: {user['chapters_done']}"
+        )
+    await update.message.reply_text("\n".join(lines))
 
 
 def main():
@@ -185,6 +211,9 @@ def main():
     app.add_handler(CommandHandler("solve", solve))
     app.add_handler(CommandHandler("status", status))
     app.add_handler(CommandHandler("approve", approve_cmd))
+    app.add_handler(CommandHandler("grant", grant_cmd))
+    app.add_handler(CommandHandler("revoke", revoke_cmd))
+    app.add_handler(CommandHandler("users", users_cmd))
     app.add_handler(CallbackQueryHandler(on_button))
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_payment_photo))
     app.run_polling()
