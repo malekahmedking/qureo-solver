@@ -1,4 +1,4 @@
-"""قاعدة البيانات: المستخدمين، الفصول المنفذة، وأكواد الدفع (SQLite)."""
+"""قاعدة البيانات: المستخدمين، الفصول، وأكواد الدفع (SQLite)."""
 import os
 import secrets
 import sqlite3
@@ -6,7 +6,6 @@ import time
 from contextlib import contextmanager
 
 DB_PATH = os.environ.get("DB_PATH", "data.db")
-# حروف بدون أشكال متشابهة (مفيش 0/O ولا 1/I)
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
@@ -62,9 +61,30 @@ def get_user(user_id):
         return dict(row) if row else None
 
 
+def get_user_by_tg_id(tg_id):
+    with db() as c:
+        row = c.execute("SELECT * FROM users WHERE tg_id=?", (tg_id,)).fetchone()
+        return dict(row) if row else None
+
+
+def list_users(limit=50):
+    with db() as c:
+        rows = c.execute(
+            "SELECT * FROM users ORDER BY created_at DESC LIMIT ?", (limit,)
+        ).fetchall()
+        return [dict(row) for row in rows]
+
+
 def set_site_username(user_id, username):
     with db() as c:
         c.execute("UPDATE users SET site_username=? WHERE id=?", (username, user_id))
+
+
+def set_paid(user_id, paid):
+    """تفعيل أو إيقاف الاشتراك الكامل."""
+    with db() as c:
+        cur = c.execute("UPDATE users SET paid=? WHERE id=?", (1 if paid else 0, user_id))
+        return cur.rowcount > 0
 
 
 def can_solve(user, free_chapters):
@@ -72,7 +92,6 @@ def can_solve(user, free_chapters):
 
 
 def record_chapter(user_id):
-    """يسجّل فصل منفذ ويرجّع العدد الجديد."""
     with db() as c:
         c.execute(
             "UPDATE users SET chapters_done = chapters_done + 1 WHERE id=?", (user_id,)
@@ -83,7 +102,6 @@ def record_chapter(user_id):
 
 
 def get_or_create_pay_code(user_id):
-    """كود دفع عشوائي واحد معلّق لكل مستخدم."""
     with db() as c:
         row = c.execute(
             "SELECT code FROM pay_codes WHERE user_id=? AND status='pending'",
@@ -114,7 +132,6 @@ def pending_code_for(user_id):
 
 
 def approve_code(code):
-    """يقبل الكود لمرة واحدة ويفتح الحساب. يرجّع المستخدم أو None."""
     code = code.strip().upper()
     with db() as c:
         cur = c.execute(
