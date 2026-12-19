@@ -64,9 +64,10 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = db.get_or_create_user(q.from_user.id)
 
     if q.data == "menu:status":
-        state = "اشتراك كامل مفعّل ✅" if user["paid"] else f"مجاني — الحد الأولي {FREE_CHAPTERS} فصول"
+        used = db.chapter_access_count(user["id"])
+        state = "اشتراك كامل مفعّل ✅" if user["paid"] else f"مجاني — {max(0, FREE_CHAPTERS-used)} فصول مجانية متبقية"
         await q.message.reply_text(
-            f"حالة الحساب: {state}\nالفصول المسجلة: {user['chapters_done']}",
+            f"حالة الحساب: {state}\\nالفصول التي فتحتها: {used}",
             reply_markup=home_keyboard(),
         )
     elif q.data == "menu:subscription":
