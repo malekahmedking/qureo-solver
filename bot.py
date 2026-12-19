@@ -45,7 +45,8 @@ def home_keyboard():
             InlineKeyboardButton("📊 حالة الحساب", callback_data="menu:status"),
             InlineKeyboardButton("💳 الاشتراك", callback_data="menu:subscription"),
         ],
-        [InlineKeyboardButton("📚 المساعدة التعليمية", callback_data="menu:learning")],
+        [InlineKeyboardButton("📚 المناهج والفصول", callback_data="menu:curriculum")],
+        [InlineKeyboardButton("🧠 المساعدة التعليمية", callback_data="menu:learning")],
     ])
 
 
@@ -71,12 +72,20 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
     elif q.data == "menu:subscription":
         if user["paid"]:
             message = "اشتراكك الكامل مفعّل بالفعل ✅"
+        elif db.chapter_access_count(user["id"]) >= FREE_CHAPTERS:
+            await send_payment_info(q.message, user)
+            return
         else:
+            remaining = FREE_CHAPTERS - db.chapter_access_count(user["id"])
             message = (
-                f"الحساب على الخطة المجانية حاليًا. بعد استهلاك {FREE_CHAPTERS} فصول "
-                "ستظهر تعليمات طلب الاشتراك وإرسال إثبات الدفع."
+                f"الاشتراك الكامل بـ {PRICE_TEXT}.\\n"
+                f"رقم فودافون كاش: {VODAFONE_NUMBER}\\n"
+                f"رقم التواصل: {VODAFONE_NUMBER}\\n"
+                f"متبقي لك {remaining} فصول مجانية."
             )
         await q.message.reply_text(message, reply_markup=home_keyboard())
+    elif q.data == "menu:curriculum":
+        await show_years(q.message)
     elif q.data == "menu:learning":
         await q.message.reply_text(
             "قسم المساعدة التعليمية مخصص لشرح الدروس والتدريب ومراجعة فهمك. "
@@ -244,6 +253,118 @@ async def users_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text("\n".join(lines))
 
 
+
+async def show_years(message):
+    years = db.list_years()
+    if not years:
+        await message.reply_text("لسه مفيش سنوات دراسية مضافة. الإدارة تقدر تضيفها بأمر /addyear.")
+        return
+    rows = [[InlineKeyboardButton(y["name"], callback_data=f"curr:year:{y['id']}")] for y in years]
+    await message.reply_text("اختار السنة الدراسية:", reply_markup=InlineKeyboardMarkup(rows))
+
+
+async def curriculum_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    user = db.get_or_create_user(q.from_user.id)
+    parts = q.data.split(":")
+    if parts[1] == "years":
+        await show_years(q.message)
+        return
+    if parts[1] == "year":
+        year_id = int(parts[2])
+        db.set_user_year(user["id"], year_id)
+        subjects = db.list_subjects(year_id)
+        if not subjects:
+            await q.message.reply_text("مفيش مواد مضافة للسنة دي لسه.")
+            return
+        rows = [[InlineKeyboardButton(x["name"], callback_data=f"curr:subject:{x['id']}")] for x in subjects]
+        rows.append([InlineKeyboardButton("↩️ تغيير السنة", callback_data="curr:years")])
+        await q.message.reply_text("اختار المادة:", reply_markup=InlineKeyboardMarkup(rows))
+        return
+    if parts[1] == "subject":
+        subject_id = int(parts[2])
+        chapters = db.list_chapters(subject_id)
+        if not chapters:
+            await q.message.reply_text("مفيش فصول مضافة للمادة دي لسه.")
+            return
+        rows = [[InlineKeyboardButton(f"الفصل {x['chapter_number']}: {x['title']}", callback_data=f"curr:chapter:{x['id']}")] for x in chapters]
+        rows.append([InlineKeyboardButton("↩️ اختيار سنة/مادة أخرى", callback_data="curr:years")])
+        await q.message.reply_text("اختار الفصل:", reply_markup=InlineKeyboardMarkup(rows))
+        return
+    if parts[1] == "chapter":
+        chapter_id = int(parts[2])
+        chapter = db.get_chapter_details(chapter_id)
+        if not chapter:
+            await q.message.reply_text("الفصل غير موجود أو تم حذفه.")
+            return
+        allowed, used = db.open_chapter_for_user(user["id"], chapter_id, FREE_CHAPTERS)
+        if not allowed:
+            await send_payment_info(q.message, user)
+            return
+        remaining = max(0, FREE_CHAPTERS - used)
+        await q.message.reply_text(
+            f"📘 {chapter['year_name']}\\n"
+            f"المادة: {chapter['subject_name']}\\n"
+            f"الفصل {chapter['chapter_number']}: {chapter['title']}\\n\\n"
+            "الفصل اتضاف لحسابك. تقدر تستخدم المساعدة التعليمية لشرح المفاهيم والتدريب على أسئلة مشابهة.\\n"
+            + (f"متبقي {remaining} من الفصول المجانية." if not user["paid"] else "اشتراكك الكامل مفعّل."),
+            reply_markup=home_keyboard(),
+        )
+
+
+async def addyear_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        return
+    raw = update.message.text.partition(" ")[2]
+    parts = [x.strip() for x in raw.split("|", 1)]
+    if len(parts) != 2 or not all(parts):
+        await update.message.reply_text("استخدم: /addyear كود_السنة | اسم السنة الدراسية")
+        return
+    try:
+        db.add_year(parts[0], parts[1])
+        await update.message.reply_text("تمت إضافة السنة الدراسية.")
+    except Exception:
+        await update.message.reply_text("تعذرت الإضافة؛ تأكد أن كود السنة غير مستخدم.")
+
+
+async def addsubject_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        return
+    parts = [x.strip() for x in update.message.text.partition(" ")[2].split("|", 1)]
+    if len(parts) != 2 or not all(parts):
+        await update.message.reply_text("استخدم: /addsubject كود_السنة | اسم المادة")
+        return
+    year = db.get_year_by_code(parts[0])
+    if not year:
+        await update.message.reply_text("كود السنة غير موجود. أضف السنة أولاً.")
+        return
+    try:
+        db.add_subject(year["id"], parts[1])
+        await update.message.reply_text("تمت إضافة المادة.")
+    except Exception:
+        await update.message.reply_text("المادة موجودة بالفعل أو تعذرت الإضافة.")
+
+
+async def addchapter_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    if not is_admin(update.effective_user.id):
+        return
+    parts = [x.strip() for x in update.message.text.partition(" ")[2].split("|", 3)]
+    if len(parts) != 4 or not all(parts) or not parts[2].isdigit() or int(parts[2]) < 1:
+        await update.message.reply_text("استخدم: /addchapter كود_السنة | اسم المادة | رقم الفصل | عنوان الفصل")
+        return
+    year = db.get_year_by_code(parts[0])
+    subject = db.get_subject(year["id"], parts[1]) if year else None
+    if not subject:
+        await update.message.reply_text("السنة أو المادة غير موجودة. أضفهما أولاً.")
+        return
+    try:
+        db.add_chapter(subject["id"], int(parts[2]), parts[3])
+        await update.message.reply_text("تمت إضافة الفصل.")
+    except Exception:
+        await update.message.reply_text("رقم الفصل مكرر في المادة أو تعذرت الإضافة.")
+
+
 def main():
     db.init()
     app = ApplicationBuilder().token(BOT_TOKEN).build()
@@ -255,6 +376,10 @@ def main():
     app.add_handler(CommandHandler("grant", grant_cmd))
     app.add_handler(CommandHandler("revoke", revoke_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
+    app.add_handler(CommandHandler("addyear", addyear_cmd))
+    app.add_handler(CommandHandler("addsubject", addsubject_cmd))
+    app.add_handler(CommandHandler("addchapter", addchapter_cmd))
+    app.add_handler(CallbackQueryHandler(curriculum_callback, pattern=r"^curr:"))
     app.add_handler(CallbackQueryHandler(menu_callback, pattern=r"^menu:"))
     app.add_handler(CallbackQueryHandler(on_button, pattern=r"^(ok|no):"))
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_payment_photo))
