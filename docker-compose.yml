@@ -28,6 +28,8 @@ services:
       PRICE_TEXT: $PRICE_TEXT
       COOKIE_SECURE: $COOKIE_SECURE
       PRIVATE_UPLOAD_DIR: /data/private_uploads
+      OPENAI_API_KEY: $OPENAI_API_KEY
+      OPENAI_MODEL: $OPENAI_MODEL
     ports:
       - "8000:8000"
     volumes:
