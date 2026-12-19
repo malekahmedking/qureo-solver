@@ -46,7 +46,7 @@ def make_cookie(uid,tid):
     sig=hmac.new(SESSION_SECRET.encode(),body.encode(),hashlib.sha256).hexdigest()
     return body+"."+sig
 
-def session(token):
+def parse_session(token):
     try:
         uid,tid,exp,sig=token.rsplit(".",3); body=f"{uid}.{tid}.{exp}"
         expected=hmac.new(SESSION_SECRET.encode(),body.encode(),hashlib.sha256).hexdigest()
@@ -55,7 +55,7 @@ def session(token):
     except Exception: return None
 
 def user_for(req):
-    s=session(req.cookies.get("qureo_session",""))
+    s=parse_session(req.cookies.get("qureo_session",""))
     if not s: raise HTTPException(401,"سجّل الدخول باستخدام تيليجرام.")
     with db() as c:
         u=c.execute("""SELECT u.id,u.display_name,t.telegram_user_id,t.telegram_username,
