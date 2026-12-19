@@ -1,0 +1,56 @@
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: qureo
+      POSTGRES_USER: qureo
+      POSTGRES_PASSWORD: $POSTGRES_PASSWORD
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U qureo -d qureo"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+  web:
+    build: .
+    restart: unless-stopped
+    command: ["uvicorn", "portal.app:app", "--host", "0.0.0.0", "--port", "8000"]
+    environment:
+      DATABASE_URL: postgresql://qureo:$POSTGRES_PASSWORD@db:5432/qureo
+      BOT_TOKEN: $BOT_TOKEN
+      BOT_USERNAME: $BOT_USERNAME
+      ADMIN_ID: $ADMIN_ID
+      SESSION_SECRET: $SESSION_SECRET
+      FREE_CHAPTERS: $FREE_CHAPTERS
+      VODAFONE_NUMBER: $VODAFONE_NUMBER
+      PRICE_TEXT: $PRICE_TEXT
+      COOKIE_SECURE: $COOKIE_SECURE
+      PRIVATE_UPLOAD_DIR: /data/private_uploads
+    ports:
+      - "8000:8000"
+    volumes:
+      - private_uploads:/data/private_uploads
+    depends_on:
+      db:
+        condition: service_healthy
+  bot:
+    build: .
+    restart: unless-stopped
+    command: ["python", "bot.py"]
+    environment:
+      DATABASE_URL: postgresql://qureo:$POSTGRES_PASSWORD@db:5432/qureo
+      BOT_TOKEN: $BOT_TOKEN
+      BOT_USERNAME: $BOT_USERNAME
+      ADMIN_ID: $ADMIN_ID
+      FREE_CHAPTERS: $FREE_CHAPTERS
+      VODAFONE_NUMBER: $VODAFONE_NUMBER
+      PRICE_TEXT: $PRICE_TEXT
+      SITE_URL: $SITE_URL
+    depends_on:
+      db:
+        condition: service_healthy
+volumes:
+  postgres_data:
+  private_uploads:
