@@ -18,7 +18,7 @@ def init():
         with db() as c:
             with open(os.path.join(root,"migrations",name),encoding="utf-8") as f:c.execute(f.read())
 def _user(c,uid):
-    r=c.execute("""SELECT u.id,t.telegram_user_id AS tg_id,t.telegram_username AS site_username,
+    r=c.execute("""SELECT u.id,t.telegram_user_id AS tg_id,COALESCE(u.portal_username,t.telegram_username) AS site_username,
     (s.status='active') AS paid,u.display_name FROM app_users u JOIN telegram_accounts t ON t.app_user_id=u.id
     LEFT JOIN subscriptions s ON s.app_user_id=u.id WHERE u.id=%s""",(uid,)).fetchone()
     if not r:return None
@@ -44,7 +44,7 @@ def list_users(limit=50):
         ids=c.execute("SELECT app_user_id FROM telegram_accounts ORDER BY linked_at DESC LIMIT %s",(limit,)).fetchall()
         return [_user(c,x["app_user_id"]) for x in ids]
 def set_site_username(user_id,username):
-    with db() as c:c.execute("UPDATE app_users SET display_name=%s WHERE id=%s",(username,user_id))
+    with db() as c:c.execute("UPDATE app_users SET portal_username=%s WHERE id=%s",(username,user_id))
 def set_paid(user_id,paid):
     st="active" if paid else "free"
     with db() as c:c.execute("""INSERT INTO subscriptions(app_user_id,status,activated_at) VALUES (%s,%s,CASE WHEN %s THEN now() ELSE NULL END)
