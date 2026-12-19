@@ -109,7 +109,8 @@ async def send_payment_info(message, user):
         f"انتهت الفصول المجانية ({FREE_CHAPTERS}).\n\n"
         f"للاشتراك الكامل:\n"
         f"1) حوّل {PRICE_TEXT} على فودافون كاش: {VODAFONE_NUMBER}\n"
-        f"2) كود حسابك: {code}\n"
+        f"2) رقم التواصل: {VODAFONE_NUMBER}\n"
+        f"3) كود حسابك: {code}\n"
         "4) ابعت صورة التحويل هنا لمراجعتها."
     )
 
