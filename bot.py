@@ -15,7 +15,10 @@ from telegram.ext import (
 
 load_dotenv()
 
-import db  # noqa: E402
+if os.environ.get('DATABASE_URL'):
+    import db_postgres as db  # noqa: E402
+else:
+    import db  # noqa: E402
 import solver  # noqa: E402
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
