@@ -280,3 +280,8 @@ def open_chapter_for_user(user_id, chapter_id, free_limit):
             (user_id, chapter_id, int(time.time())),
         )
         return True, count + 1
+
+
+def chapter_access_count(user_id):
+    with db() as c:
+        return c.execute("SELECT COUNT(*) FROM chapter_access WHERE user_id=?", (user_id,)).fetchone()[0]
