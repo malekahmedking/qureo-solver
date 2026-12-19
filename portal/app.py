@@ -28,7 +28,7 @@ def db():
     finally: conn.close()
 
 def migrate():
-    for name in ("001_shared_accounts.sql","002_dynamic_curriculum.sql","003_portal_runtime.sql"):
+    for name in ("001_shared_accounts.sql","002_dynamic_curriculum.sql","003_portal_runtime.sql","004_bot_shared_accounts.sql"):
         with db() as c: c.execute((ROOT/"migrations"/name).read_text(encoding="utf-8"))
 
 def valid_telegram(data):
