@@ -214,7 +214,7 @@ def tutor(p:TutorIn,req:Request):
         raise HTTPException(403,"افتح الفصل من قائمة المناهج أولاً.")
     body={"model":model,"messages":[
         {"role":"system","content":"أنت مدرس مساعد ودود باللغة العربية. اشرح المفاهيم خطوة بخطوة، واستخدم مثالاً تعليمياً جديداً، ثم اسأل الطالب سؤال تدريب قصير. إذا أرسل الطالب سؤال اختبار أو تقييم مدرسي مطلوب منه حله، ساعده على فهم الفكرة ووجهه بخطوات وتلميحات بدلاً من تقديم إجابة جاهزة للتسليم. لا تدّعِ أنك دخلت منصة خارجية أو أكملت نشاطاً نيابة عنه. كن واضحاً إذا كانت المعلومات غير كافية."},
-        {"role":"user","content":f"السنة: {ch['year_name']}\\nالمادة: {ch['subject_name']}\\nالفصل: {ch['title']}\\nطلب الطالب: {question}"}
+        {"role":"user","content":f"السنة: {ch['year_name']}\nالمادة: {ch['subject_name']}\nالفصل: {ch['title']}\nطلب الطالب: {question}"}
     ],"temperature":0.4}
     request=urllib.request.Request("https://api.openai.com/v1/chat/completions",data=json.dumps(body).encode(),headers={"Authorization":"Bearer "+api_key,"Content-Type":"application/json"},method="POST")
     try:
