@@ -31,3 +31,16 @@ Install dependencies with `pip install -r requirements.txt`, then run `python bo
 5. Test account linking, atomic usage limits, and admin payment review before enabling paid access.
 
 Do not put database credentials, bot tokens, external account passwords, or payment secrets in source control. Do not collect or store students' external Qureo passwords.
+
+
+## Dynamic curriculum commands (administrator only)
+
+The bot now stores curriculum in its local SQLite database. Add each school year, its subjects, and the chapter titles separately; the number of chapters is not fixed.
+
+- `/addyear grade1 | الصف الأول الثانوي`
+- `/addsubject grade1 | الرياضيات`
+- `/addchapter grade1 | الرياضيات | 1 | الجبر`
+
+Use the same year code when adding its subjects and chapters. Students open **المناهج والفصول**, choose their school year, subject, and chapter. The bot counts each distinct chapter only once per student. The first `FREE_CHAPTERS` distinct chapters are available without payment; after that, the bot displays the 30 EGP Vodafone Cash instructions and accepts a payment-proof image for administrator review.
+
+This curriculum navigation is a working catalog and access counter, not an AI tutor or an integration that submits school assessments. Chapter explanations and practice content still need a separately implemented educational service.
