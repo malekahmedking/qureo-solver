@@ -106,9 +106,10 @@ async def account(update: Update, context: ContextTypes.DEFAULT_TYPE):
 
 async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = db.get_or_create_user(update.effective_user.id)
-    state = "اشتراك كامل مفعّل ✅" if user["paid"] else f"مجاني ({FREE_CHAPTERS} فصول)"
+    used = db.chapter_access_count(user["id"])
+    state = "اشتراك كامل مفعّل ✅" if user["paid"] else f"مجاني — {max(0, FREE_CHAPTERS-used)} فصول مجانية متبقية"
     await update.message.reply_text(
-        f"الفصول المسجلة: {user['chapters_done']}\nالحالة: {state}",
+        f"الفصول التي فتحتها: {used}\\nالحالة: {state}",
         reply_markup=home_keyboard(),
     )
 
