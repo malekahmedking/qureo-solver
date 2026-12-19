@@ -18,7 +18,7 @@ Set these as private environment variables in the bot host (do not commit real v
 - `ADMIN_ID`: numeric Telegram ID of the administrator.
 - `SITE_URL`: portal URL (defaults to the current NimbusApps address).
 - `FREE_CHAPTERS`: initial free allowance (defaults to 4).
-- `VODAFONE_NUMBER` and `PRICE_TEXT`: payment instructions, if manual payment review is enabled.
+- `VODAFONE_NUMBER` and `PRICE_TEXT`: payment instructions. Defaults are `01033828612` and `30 جنيه`; override them only in private host settings when needed.
 
 Install dependencies with `pip install -r requirements.txt`, then run `python bot.py`.
 
