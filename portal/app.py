@@ -135,7 +135,11 @@ def open_chapter(cid:int,req:Request):
     return {"allowed":True,"payment_required":False,"chapter":ch,"used":n if already else n+1}
 @app.post("/api/payments/proof")
 async def proof(req:Request,file:UploadFile=File(...)):
-    u=user_for(req); types={"image/jpeg":".jpg","image/png":".png","application/pdf":".pdf"}
+    u=user_for(req)
+    with db() as c:
+        current=c.execute("SELECT status FROM subscriptions WHERE app_user_id=%s",(u["id"],)).fetchone()
+    if current and current["status"]=="active": raise HTTPException(409,"اشتراكك الكامل مفعّل بالفعل.")
+    types={"image/jpeg":".jpg","image/png":".png","application/pdf":".pdf"}
     if file.content_type not in types: raise HTTPException(415,"ارفع JPG أو PNG أو PDF.")
     raw=await file.read(8*1024*1024+1)
     if not raw or len(raw)>8*1024*1024: raise HTTPException(413,"الحد الأقصى 8 ميجابايت.")
