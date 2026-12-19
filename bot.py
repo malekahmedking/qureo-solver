@@ -127,20 +127,12 @@ async def send_payment_info(message, user):
 
 
 async def solve(update: Update, context: ContextTypes.DEFAULT_TYPE):
-    user = db.get_or_create_user(update.effective_user.id)
-    if not user["site_username"]:
-        await update.message.reply_text("افتح الموقع من زر «فتح الموقع وربط الحساب» أولاً.")
-        return
-
-    async with lock_for(user["id"]):
-        user = db.get_user(user["id"])
-        if not db.can_solve(user, FREE_CHAPTERS):
-            await send_payment_info(update.message, user)
-            return
-        await update.message.reply_text(
-            "تقدر تستخدم الخدمة للمساعدة في فهم المحتوى والتدريب. "
-            "المنفّذ الحالي تجريبي ولا يرسل إجابات أو ينفّذ تقييمات على الموقع الخارجي."
-        )
+    await update.message.reply_text(
+        "اختار «المناهج والفصول» من القائمة، وحدد سنتك الدراسية والمادة والفصل. "
+        "البوت الحالي يعرض الفصول ويتابع حد الاستخدام، ويساعدك في فهم المحتوى والتدريب؛ "
+        "ولا يدخل إلى حسابك الخارجي أو ينفّذ التقييمات المدرسية بدلًا منك.",
+        reply_markup=home_keyboard(),
+    )
 
 
 async def on_payment_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -249,8 +241,9 @@ async def users_cmd(update: Update, context: ContextTypes.DEFAULT_TYPE):
     lines = ["آخر الطلاب المسجلين:"]
     for user in users:
         status_text = "كامل" if user["paid"] else "مجاني"
+        used = db.chapter_access_count(user["id"])
         lines.append(
-            f"ID: {user['tg_id']} | @{user['site_username'] or 'غير مسجل'} | {status_text} | فصول: {user['chapters_done']}"
+            f"ID: {user['tg_id']} | @{user['site_username'] or 'غير مسجل'} | {status_text} | فصول مفتوحة: {used}"
         )
     await update.message.reply_text("\n".join(lines))
 
