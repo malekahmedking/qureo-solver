@@ -20,9 +20,9 @@ import solver  # noqa: E402
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 ADMIN_ID = int(os.environ["ADMIN_ID"])
-VODAFONE_NUMBER = os.environ.get("VODAFONE_NUMBER", "ضع_الرقم_هنا")
+VODAFONE_NUMBER = os.environ.get("VODAFONE_NUMBER", "01033828612")
 FREE_CHAPTERS = int(os.environ.get("FREE_CHAPTERS", "4"))
-PRICE_TEXT = os.environ.get("PRICE_TEXT", "المبلغ")
+PRICE_TEXT = os.environ.get("PRICE_TEXT", "30 جنيه")
 SITE_URL = os.environ.get("SITE_URL", "https://qureo-solver.nimbusapps.ca")
 
 logging.basicConfig(level=logging.INFO)
@@ -110,7 +110,7 @@ async def send_payment_info(message, user):
         f"للاشتراك الكامل:\n"
         f"1) حوّل {PRICE_TEXT} على فودافون كاش: {VODAFONE_NUMBER}\n"
         f"2) كود حسابك: {code}\n"
-        "3) ابعت صورة التحويل هنا لمراجعتها."
+        "4) ابعت صورة التحويل هنا لمراجعتها."
     )
 
 
