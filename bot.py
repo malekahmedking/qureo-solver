@@ -23,6 +23,7 @@ ADMIN_ID = int(os.environ["ADMIN_ID"])
 VODAFONE_NUMBER = os.environ.get("VODAFONE_NUMBER", "ضع_الرقم_هنا")
 FREE_CHAPTERS = int(os.environ.get("FREE_CHAPTERS", "4"))
 PRICE_TEXT = os.environ.get("PRICE_TEXT", "المبلغ")
+SITE_URL = os.environ.get("SITE_URL", "https://qureo-solver.nimbusapps.ca")
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("bot")
@@ -37,30 +38,68 @@ def is_admin(tg_id):
     return tg_id == ADMIN_ID
 
 
+def home_keyboard():
+    return InlineKeyboardMarkup([
+        [InlineKeyboardButton("🌐 فتح الموقع وربط الحساب", url=SITE_URL)],
+        [
+            InlineKeyboardButton("📊 حالة الحساب", callback_data="menu:status"),
+            InlineKeyboardButton("💳 الاشتراك", callback_data="menu:subscription"),
+        ],
+        [InlineKeyboardButton("📚 المساعدة التعليمية", callback_data="menu:learning")],
+    ])
+
+
 async def start(update: Update, context: ContextTypes.DEFAULT_TYPE):
     db.get_or_create_user(update.effective_user.id)
     await update.message.reply_text(
-        "أهلاً! أول %d فصول متاحة مجاناً.\n\n"
-        "1) اكتب: /account اسم_المستخدم_على_الموقع\n"
-        "2) اكتب: /solve لبدء العملية\n"
-        "3) اكتب: /status لمتابعة حسابك" % FREE_CHAPTERS
+        "أهلاً بيك في Qureo Solver. اختار الخدمة من الأزرار الموجودة تحت.",
+        reply_markup=home_keyboard(),
     )
+
+
+async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    q = update.callback_query
+    await q.answer()
+    user = db.get_or_create_user(q.from_user.id)
+
+    if q.data == "menu:status":
+        state = "اشتراك كامل مفعّل ✅" if user["paid"] else f"مجاني — الحد الأولي {FREE_CHAPTERS} فصول"
+        await q.message.reply_text(
+            f"حالة الحساب: {state}\nالفصول المسجلة: {user['chapters_done']}",
+            reply_markup=home_keyboard(),
+        )
+    elif q.data == "menu:subscription":
+        if user["paid"]:
+            message = "اشتراكك الكامل مفعّل بالفعل ✅"
+        else:
+            message = (
+                f"الحساب على الخطة المجانية حاليًا. بعد استهلاك {FREE_CHAPTERS} فصول "
+                "ستظهر تعليمات طلب الاشتراك وإرسال إثبات الدفع."
+            )
+        await q.message.reply_text(message, reply_markup=home_keyboard())
+    elif q.data == "menu:learning":
+        await q.message.reply_text(
+            "قسم المساعدة التعليمية مخصص لشرح الدروس والتدريب ومراجعة فهمك. "
+            "لن ينفّذ الاختبارات أو التقييمات المدرسية بدلًا منك.",
+            reply_markup=home_keyboard(),
+        )
 
 
 async def account(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = db.get_or_create_user(update.effective_user.id)
     if not context.args:
-        await update.message.reply_text("اكتب كده: /account اسم_المستخدم")
+        await update.message.reply_text("افتح الموقع من زر «فتح الموقع وربط الحساب».")
         return
     db.set_site_username(user["id"], context.args[0][:100])
-    await update.message.reply_text("تمام، اتسجّل اسم الحساب. اكتب /solve للمتابعة.")
+    await update.message.reply_text("تمام، اتسجّل اسم الحساب. استخدم الأزرار لمتابعة حسابك.")
 
 
 async def status(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = db.get_or_create_user(update.effective_user.id)
     state = "اشتراك كامل مفعّل ✅" if user["paid"] else f"مجاني ({FREE_CHAPTERS} فصول)"
     await update.message.reply_text(
-        f"الفصول المسجلة: {user['chapters_done']}\nالحالة: {state}"
+        f"الفصول المسجلة: {user['chapters_done']}\nالحالة: {state}",
+        reply_markup=home_keyboard(),
     )
 
 
@@ -78,7 +117,7 @@ async def send_payment_info(message, user):
 async def solve(update: Update, context: ContextTypes.DEFAULT_TYPE):
     user = db.get_or_create_user(update.effective_user.id)
     if not user["site_username"]:
-        await update.message.reply_text("الأول اكتب: /account اسم_المستخدم")
+        await update.message.reply_text("افتح الموقع من زر «فتح الموقع وربط الحساب» أولاً.")
         return
 
     async with lock_for(user["id"]):
@@ -87,7 +126,8 @@ async def solve(update: Update, context: ContextTypes.DEFAULT_TYPE):
             await send_payment_info(update.message, user)
             return
         await update.message.reply_text(
-            "تم قبول طلبك ضمن صلاحية حسابك. ربط تنفيذ المحتوى بالموقع الخارجي يحتاج تكاملًا معتمدًا ومراجعًا؛ المنفّذ الحالي تجريبي وليس حلّالًا فعليًا."
+            "تقدر تستخدم الخدمة للمساعدة في فهم المحتوى والتدريب. "
+            "المنفّذ الحالي تجريبي ولا يرسل إجابات أو ينفّذ تقييمات على الموقع الخارجي."
         )
 
 
@@ -121,7 +161,7 @@ async def _approve(context, code):
     user = db.approve_code(code)
     if user:
         await context.bot.send_message(
-            user["tg_id"], "تم تفعيل اشتراكك الكامل، وأصبحت صلاحية كل الفصول متاحة لحسابك."
+            user["tg_id"], "تم تفعيل اشتراكك الكامل."
         )
     return user
 
@@ -214,7 +254,8 @@ def main():
     app.add_handler(CommandHandler("grant", grant_cmd))
     app.add_handler(CommandHandler("revoke", revoke_cmd))
     app.add_handler(CommandHandler("users", users_cmd))
-    app.add_handler(CallbackQueryHandler(on_button))
+    app.add_handler(CallbackQueryHandler(menu_callback, pattern=r"^menu:"))
+    app.add_handler(CallbackQueryHandler(on_button, pattern=r"^(ok|no):"))
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_payment_photo))
     app.run_polling()
 
