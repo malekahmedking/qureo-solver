@@ -78,9 +78,9 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         else:
             remaining = FREE_CHAPTERS - db.chapter_access_count(user["id"])
             message = (
-                f"الاشتراك الكامل بـ {PRICE_TEXT}.\\n"
-                f"رقم فودافون كاش: {VODAFONE_NUMBER}\\n"
-                f"رقم التواصل: {VODAFONE_NUMBER}\\n"
+                f"الاشتراك الكامل بـ {PRICE_TEXT}.\n"
+                f"رقم فودافون كاش: {VODAFONE_NUMBER}\n"
+                f"رقم التواصل: {VODAFONE_NUMBER}\n"
                 f"متبقي لك {remaining} فصول مجانية."
             )
         await q.message.reply_text(message, reply_markup=home_keyboard())
@@ -304,10 +304,10 @@ async def curriculum_callback(update: Update, context: ContextTypes.DEFAULT_TYPE
             return
         remaining = max(0, FREE_CHAPTERS - used)
         await q.message.reply_text(
-            f"📘 {chapter['year_name']}\\n"
-            f"المادة: {chapter['subject_name']}\\n"
-            f"الفصل {chapter['chapter_number']}: {chapter['title']}\\n\\n"
-            "الفصل اتضاف لحسابك. تقدر تستخدم المساعدة التعليمية لشرح المفاهيم والتدريب على أسئلة مشابهة.\\n"
+            f"📘 {chapter['year_name']}\n"
+            f"المادة: {chapter['subject_name']}\n"
+            f"الفصل {chapter['chapter_number']}: {chapter['title']}\n\n"
+            "الفصل اتضاف لحسابك. تقدر تستخدم المساعدة التعليمية لشرح المفاهيم والتدريب على أسئلة مشابهة.\n"
             + (f"متبقي {remaining} من الفصول المجانية." if not user["paid"] else "اشتراكك الكامل مفعّل."),
             reply_markup=home_keyboard(),
         )
