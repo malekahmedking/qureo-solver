@@ -26,7 +26,7 @@ ADMIN_ID = int(os.environ["ADMIN_ID"])
 VODAFONE_NUMBER = os.environ.get("VODAFONE_NUMBER", "01033828612")
 FREE_CHAPTERS = int(os.environ.get("FREE_CHAPTERS", "4"))
 PRICE_TEXT = os.environ.get("PRICE_TEXT", "30 جنيه")
-SITE_URL = os.environ.get("SITE_URL", "https://qureo-solver.nimbusapps.ca")
+SITE_URL = os.environ.get("SITE_URL", "https://qureo-solver.prod.page")
 
 logging.basicConfig(level=logging.INFO)
 log = logging.getLogger("bot")
