@@ -1,11 +1,13 @@
 services:
+  # Local development only. Blitz supplies its own managed PostgreSQL through DATABASE_URL.
   db:
     image: postgres:16-alpine
+    profiles: ["local"]
     restart: unless-stopped
     environment:
       POSTGRES_DB: qureo
       POSTGRES_USER: qureo
-      POSTGRES_PASSWORD: $POSTGRES_PASSWORD
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-qureo-local-only}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -13,46 +15,41 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+
   web:
     build: .
     restart: unless-stopped
     command: ["uvicorn", "portal.app:app", "--host", "0.0.0.0", "--port", "8000"]
     environment:
-      DATABASE_URL: postgresql://qureo:$POSTGRES_PASSWORD@db:5432/qureo
-      BOT_TOKEN: $BOT_TOKEN
-      BOT_USERNAME: $BOT_USERNAME
-      ADMIN_ID: $ADMIN_ID
-      SESSION_SECRET: $SESSION_SECRET
-      FREE_CHAPTERS: $FREE_CHAPTERS
-      VODAFONE_NUMBER: $VODAFONE_NUMBER
-      PRICE_TEXT: $PRICE_TEXT
-      COOKIE_SECURE: $COOKIE_SECURE
-      PRIVATE_UPLOAD_DIR: /data/private_uploads
-      OPENAI_API_KEY: $OPENAI_API_KEY
-      OPENAI_MODEL: $OPENAI_MODEL
+      DATABASE_URL: "${DATABASE_URL:-postgresql://qureo:${POSTGRES_PASSWORD:-qureo-local-only}@db:5432/qureo}"
+      BOT_TOKEN: ${BOT_TOKEN}
+      BOT_USERNAME: ${BOT_USERNAME:-qureo_solve_1_bot}
+      ADMIN_ID: ${ADMIN_ID}
+      SESSION_SECRET: ${SESSION_SECRET}
+      FREE_CHAPTERS: ${FREE_CHAPTERS:-4}
+      VODAFONE_NUMBER: ${VODAFONE_NUMBER:-01033828612}
+      PRICE_TEXT: "${PRICE_TEXT:-30 جنيه}"
+      COOKIE_SECURE: ${COOKIE_SECURE:-1}
+      PRIVATE_UPLOAD_DIR: /persistent/private_uploads
     ports:
       - "8000:8000"
     volumes:
-      - private_uploads:/data/private_uploads
-    depends_on:
-      db:
-        condition: service_healthy
+      - private_uploads:/persistent/private_uploads
+
   bot:
     build: .
     restart: unless-stopped
     command: ["python", "bot.py"]
     environment:
-      DATABASE_URL: postgresql://qureo:$POSTGRES_PASSWORD@db:5432/qureo
-      BOT_TOKEN: $BOT_TOKEN
-      BOT_USERNAME: $BOT_USERNAME
-      ADMIN_ID: $ADMIN_ID
-      FREE_CHAPTERS: $FREE_CHAPTERS
-      VODAFONE_NUMBER: $VODAFONE_NUMBER
-      PRICE_TEXT: $PRICE_TEXT
-      SITE_URL: $SITE_URL
-    depends_on:
-      db:
-        condition: service_healthy
+      DATABASE_URL: "${DATABASE_URL:-postgresql://qureo:${POSTGRES_PASSWORD:-qureo-local-only}@db:5432/qureo}"
+      BOT_TOKEN: ${BOT_TOKEN}
+      BOT_USERNAME: ${BOT_USERNAME:-qureo_solve_1_bot}
+      ADMIN_ID: ${ADMIN_ID}
+      FREE_CHAPTERS: ${FREE_CHAPTERS:-4}
+      VODAFONE_NUMBER: ${VODAFONE_NUMBER:-01033828612}
+      PRICE_TEXT: "${PRICE_TEXT:-30 جنيه}"
+      SITE_URL: ${SITE_URL:-https://qureo-solver.prod.page}
+
 volumes:
   postgres_data:
   private_uploads:
