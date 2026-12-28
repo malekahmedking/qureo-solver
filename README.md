@@ -2,82 +2,101 @@
 
 This repository contains the Qureo learning portal and Telegram bot.
 
-## Current status on this branch
+## Architecture
 
-- Telegram bot: fixed-button menu, curriculum navigation, manual payment review, and text-question tutor after a chapter is selected.
-- Portal: Telegram sign-in, chapter access, payment proof review, and the same tutor endpoint.
-- Database: both services use the shared PostgreSQL adapter when `DATABASE_URL` is set. Local SQLite remains only as a development fallback and does not provide the shared tutor bank.
-- AI tutor: search the verified chapter question bank first; use Gemini for new questions and a second review pass before saving reusable answers.
-- Learning scope: explanations, practice, and review only; the tutor does not log into external Qureo accounts or complete graded assessments for students.
+- **Portal:** FastAPI web service with Telegram login, chapter access, payment proof review, and the learning tutor.
+- **Bot:** Telegram background worker with fixed-button navigation, curriculum management, payment review, and text-question tutoring.
+- **Database:** one shared PostgreSQL database for portal and bot. Both must use the same private `DATABASE_URL`.
+- **Question bank:** chapter-scoped verified answers. Gemini drafts new educational explanations and a separate review pass decides whether an answer can be saved for reuse.
 
-## Bot configuration
+The tutor is for explanations, practice, and review. It does not sign into external Qureo accounts or complete graded assessments on a student's behalf.
 
-Set these as private environment variables in the bot host (do not commit real values):
+## Deploy on Blitz
 
-- `BOT_TOKEN`: Telegram bot token.
-- `ADMIN_ID`: numeric Telegram ID of the administrator.
-- `SITE_URL`: public portal URL (defaults to the current Blitz address).
-- `FREE_CHAPTERS`: initial free allowance (defaults to 4).
-- `VODAFONE_NUMBER` and `PRICE_TEXT`: payment instructions. Defaults are `01033828612` and `30 جنيه`; override them only in private host settings when needed.
+See [DEPLOYMENT.md](DEPLOYMENT.md) for the full step-by-step instructions.
 
-Install dependencies with `pip install -r requirements.txt`, then run `python bot.py`.
+Use two services from this repository:
 
-## Shared database rollout (not deployed)
+- Web service start command: `uvicorn portal.app:app --host 0.0.0.0 --port ${PORT:-8080}`
+- Background worker start command: `python bot.py`
 
-1. Provision one managed PostgreSQL database.
-2. Set the same `DATABASE_URL` on both portal and bot services.
-3. Set `SESSION_SECRET` and `BOT_TOKEN` on the portal; set `BOT_TOKEN` and `ADMIN_ID` on the bot.
-4. Set `GEMINI_API_KEY` and `GEMINI_MODEL` on both services.
-5. Both service startup paths apply the repository migrations. Test account linking, chapter access, tutor responses, and payment review before enabling paid access.
+Both services need the same PostgreSQL `DATABASE_URL`. The startup code applies migrations 001–005 automatically. The web service exposes `/health` for its health check.
 
-Do not put database credentials, bot tokens, external account passwords, or payment secrets in source control. Do not collect or store students' external Qureo passwords.
+## Environment variables
 
+### Portal service
 
-## Dynamic curriculum commands (administrator only)
+Required:
+- `DATABASE_URL`
+- `BOT_TOKEN`
+- `BOT_USERNAME`
+- `ADMIN_ID`
+- `SESSION_SECRET`
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
 
-The bot now stores curriculum in its local SQLite database. Add each school year, its subjects, and the chapter titles separately; the number of chapters is not fixed.
+Recommended:
+- `COOKIE_SECURE=1`
+- `FREE_CHAPTERS=4`
+- `VODAFONE_NUMBER`
+- `PRICE_TEXT`
+- `PRIVATE_UPLOAD_DIR` on a persistent private disk
+
+### Bot service
+
+Required:
+- `DATABASE_URL` (same database as the portal)
+- `BOT_TOKEN`
+- `ADMIN_ID`
+- `GEMINI_API_KEY`
+- `GEMINI_MODEL`
+- `SITE_URL` (the deployed public portal URL)
+
+Optional:
+- `FREE_CHAPTERS=4`
+- `VODAFONE_NUMBER`
+- `PRICE_TEXT`
+
+Never commit database URLs, bot tokens, Gemini keys, session secrets, or student payment information to GitHub.
+
+## Curriculum management
+
+Use the admin-only bot commands to add curriculum:
 
 - `/addyear grade1 | الصف الأول الثانوي`
 - `/addsubject grade1 | الرياضيات`
 - `/addchapter grade1 | الرياضيات | 1 | الجبر`
 
-Use the same year code when adding its subjects and chapters. Students open **المناهج والفصول**, choose their school year, subject, and chapter. The bot counts each distinct chapter only once per student. The first `FREE_CHAPTERS` distinct chapters are available without payment; after that, the bot displays the 30 EGP Vodafone Cash instructions and accepts a payment-proof image for administrator review.
+Each school year can have its own subjects and chapter count. The first `FREE_CHAPTERS` distinct chapters are free; reopening the same chapter does not consume another free chapter.
 
-This curriculum catalog is dynamic; each year can have its own subjects and chapter count. The AI tutor is implemented on this feature branch and is limited to explanations and practice, not assessment submission.
+## AI question workflow
 
+1. Search verified answers for the selected chapter (exact normalized Arabic match first, then PostgreSQL trigram similarity).
+2. If no verified answer exists, ask Gemini to prepare a teaching explanation.
+3. Ask Gemini again in a separate review pass.
+4. Save the answer for reuse only if the draft and review pass the configured checks.
+5. Future matching questions in that chapter can be served from PostgreSQL without another Gemini call.
 
-## AI-assisted question learning engine
+This automated review is a quality filter, not a guarantee of correctness. Review feedback and incorrect answers.
 
-The `feature/ai-question-engine` branch adds a shared PostgreSQL question bank and connects both the portal tutor and Telegram text questions to the same engine.
+Optional tuning:
+- `QUESTION_MATCH_THRESHOLD=0.88`
+- `ANSWER_VERIFY_THRESHOLD=0.92`
 
-Flow:
-1. Search verified answers for the selected chapter (exact normalized Arabic match first, then conservative PostgreSQL trigram similarity).
-2. If no verified match exists, ask Gemini for a teaching explanation.
-3. Send the draft through a separate Gemini review prompt.
-4. Save it as reusable only when both model checks pass the configured confidence threshold; otherwise return it for the current learning session without adding it to the verified bank.
-5. Future matching questions in that chapter are served from PostgreSQL without another AI call.
+## Importing the legacy question bank
 
-This automated review is a quality filter, not a guarantee of correctness. Keep the threshold conservative and review student feedback. Do not use this tutor to complete graded assessments on a student's behalf.
-
-### Required hosting configuration
-
-Both the web portal and Telegram bot must use the **same** managed PostgreSQL `DATABASE_URL`. Add these private environment variables to both services:
-
-- `DATABASE_URL`: same PostgreSQL connection string on both services.
-- `GEMINI_API_KEY`: private Gemini API key.
-- `GEMINI_MODEL`: model identifier enabled for the Gemini API project (defaults to `gemini-2.5-flash`).
-- Optional `QUESTION_MATCH_THRESHOLD`: defaults to `0.88`.
-- Optional `ANSWER_VERIFY_THRESHOLD`: defaults to `0.92`.
-
-The portal and bot startup migration lists now include `005_question_bank.sql`. The bot needs PostgreSQL configured; its local SQLite fallback does not contain the shared question-bank schema. Never commit API keys or database credentials.
-
-
-### Import the existing 711-record question bank
-
-The previous Qureo HTML export contains the legacy `QUREO_DB` array (711 records across chapters 1–42). The content is not committed to this public repository. Keep the original HTML export private and run the importer against a private copy after the matching year, subject, and chapter catalog have been created in PostgreSQL:
+The legacy HTML export is private and must not be committed to this public repository. The importer is:
 
 ```bash
-python scripts/import_legacy_qbank.py /private/path/qureo_assistant_v4_gemini_ui.html --year-code grade1 --subject "JavaScript"
+python scripts/import_legacy_qbank.py /private/path/to/legacy_export.html --year-code grade1 --subject "اسم المادة"
 ```
 
-The importer maps the record chapter number to the selected subject's chapter numbers, preserves lesson/question metadata, imports non-empty answers as legacy verified entries, and reports missing answers, missing chapters, and duplicates. The old export has five records with no answer text, so those are skipped for manual completion.
+First create the matching year, subject, and chapters in PostgreSQL. The importer reports imported records, missing answers, missing chapters, and duplicates. Verify the mapping before importing into a live student-facing database.
+
+## Payment proof storage
+
+The portal writes uploaded proof files to `PRIVATE_UPLOAD_DIR`. In production this must be a persistent private disk attached to the portal service. Do not use an ephemeral application filesystem or expose the folder publicly.
+
+## Local development
+
+Install dependencies with `pip install -r requirements.txt`. Set the required environment variables in a local, untracked `.env` file. Start the portal with Uvicorn and the bot with `python bot.py`. Do not put real secrets in sample files or commits.
