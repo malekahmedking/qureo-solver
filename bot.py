@@ -20,6 +20,7 @@ if os.environ.get('DATABASE_URL'):
 else:
     import db  # noqa: E402
 import solver  # noqa: E402
+import learning_engine  # noqa: E402
 
 BOT_TOKEN = os.environ["BOT_TOKEN"]
 ADMIN_ID = int(os.environ["ADMIN_ID"])
@@ -92,8 +93,8 @@ async def menu_callback(update: Update, context: ContextTypes.DEFAULT_TYPE):
         await show_years(q.message)
     elif q.data == "menu:learning":
         await q.message.reply_text(
-            "قسم المساعدة التعليمية مخصص لشرح الدروس والتدريب ومراجعة فهمك. "
-            "لن ينفّذ الاختبارات أو التقييمات المدرسية بدلًا منك.",
+            "افتح فصلًا من قائمة المناهج أولًا، ثم أرسل سؤالك هنا. "
+            "المساعد يشرح المفاهيم ويدرّبك، ولا ينفّذ التقييمات المدرسية بدلًا منك.",
             reply_markup=home_keyboard(),
         )
 
@@ -131,11 +132,37 @@ async def send_payment_info(message, user):
 
 async def solve(update: Update, context: ContextTypes.DEFAULT_TYPE):
     await update.message.reply_text(
-        "اختار «المناهج والفصول» من القائمة، وحدد سنتك الدراسية والمادة والفصل. "
-        "البوت الحالي يعرض الفصول ويتابع حد الاستخدام، ويساعدك في فهم المحتوى والتدريب؛ "
-        "ولا يدخل إلى حسابك الخارجي أو ينفّذ التقييمات المدرسية بدلًا منك.",
+        "اختار «المناهج والفصول»، وافتح الفصل الذي تريد المذاكرة فيه، ثم أرسل سؤالك هنا.",
         reply_markup=home_keyboard(),
     )
+
+
+async def handle_learning_question(update: Update, context: ContextTypes.DEFAULT_TYPE):
+    chapter_id = context.user_data.get("active_chapter_id")
+    if not chapter_id:
+        await update.message.reply_text(
+            "افتح الفصل أولًا من «المناهج والفصول»، وبعدها ابعت سؤالك."
+        )
+        return
+    question = (update.message.text or "").strip()
+    if not question:
+        return
+    waiting = await update.message.reply_text("جاري البحث في بنك الأسئلة...")
+    try:
+        result = await asyncio.to_thread(
+            learning_engine.answer_question, int(chapter_id), question
+        )
+        source = "من قاعدة البيانات" if result.get("source") == "database" else "من Gemini"
+        saved = " وتم اعتمادها للحفظ" if result.get("saved") else ""
+        answer = result.get("answer", "")
+        explanation = result.get("explanation", "")
+        response = f"{answer}\n\n{explanation}\n\n— المصدر: {source}{saved}"
+        await waiting.edit_text(response[:4000])
+    except learning_engine.LearningServiceError as exc:
+        await waiting.edit_text(str(exc))
+    except Exception:
+        log.exception("Learning question failed")
+        await waiting.edit_text("حصل خطأ أثناء معالجة السؤال. حاول مرة أخرى لاحقًا.")
 
 
 async def on_payment_photo(update: Update, context: ContextTypes.DEFAULT_TYPE):
@@ -300,6 +327,7 @@ async def curriculum_callback(update: Update, context: ContextTypes.DEFAULT_TYPE
         if not allowed:
             await send_payment_info(q.message, user)
             return
+        context.user_data["active_chapter_id"] = chapter_id
         remaining = max(0, FREE_CHAPTERS - used)
         await q.message.reply_text(
             f"📘 {chapter['year_name']}\n"
@@ -381,6 +409,7 @@ def main():
     app.add_handler(CallbackQueryHandler(menu_callback, pattern=r"^menu:"))
     app.add_handler(CallbackQueryHandler(on_button, pattern=r"^(ok|no):"))
     app.add_handler(MessageHandler(filters.PHOTO | filters.Document.IMAGE, on_payment_photo))
+    app.add_handler(MessageHandler(filters.TEXT & ~filters.COMMAND, handle_learning_question))
     app.run_polling()
 
 

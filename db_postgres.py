@@ -14,7 +14,7 @@ def db():
     finally: c.close()
 def init():
     root=os.path.dirname(__file__)
-    for name in ("001_shared_accounts.sql","002_dynamic_curriculum.sql","003_portal_runtime.sql","004_bot_shared_accounts.sql"):
+    for name in ("001_shared_accounts.sql","002_dynamic_curriculum.sql","003_portal_runtime.sql","004_bot_shared_accounts.sql","005_question_bank.sql"):
         with db() as c:
             with open(os.path.join(root,"migrations",name),encoding="utf-8") as f:c.execute(f.read())
 def _user(c,uid):
