@@ -70,3 +70,14 @@ Both the web portal and Telegram bot must use the **same** managed PostgreSQL `D
 - Optional `ANSWER_VERIFY_THRESHOLD`: defaults to `0.92`.
 
 The portal and bot startup migration lists now include `005_question_bank.sql`. The bot needs PostgreSQL configured; its local SQLite fallback does not contain the shared question-bank schema. Never commit API keys or database credentials.
+
+
+### Import the existing 711-record question bank
+
+The previous Qureo HTML export contains the legacy `QUREO_DB` array (711 records across chapters 1–42). The content is not committed to this public repository. Keep the original HTML export private and run the importer against a private copy after the matching year, subject, and chapter catalog have been created in PostgreSQL:
+
+```bash
+python scripts/import_legacy_qbank.py /private/path/qureo_assistant_v4_gemini_ui.html --year-code grade1 --subject "JavaScript"
+```
+
+The importer maps the record chapter number to the selected subject's chapter numbers, preserves lesson/question metadata, imports non-empty answers as legacy verified entries, and reports missing answers, missing chapters, and duplicates. The old export has five records with no answer text, so those are skipped for manual completion.
