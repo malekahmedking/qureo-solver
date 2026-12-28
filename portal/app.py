@@ -11,7 +11,7 @@ from pydantic import BaseModel
 import learning_engine
 
 ROOT=Path(__file__).resolve().parent.parent
-BOT_TOKEN=os.getenv("BOT_TOKEN",""); BOT_USERNAME=os.getenv("BOT_USERNAME","qureo_solve_1_bot")
+BOT_TOKEN=os.getenv("BOT_TOKEN",""); BOT_USERNAME=os.getenv("BOT_USERNAME","qureo_solver_bot")
 ADMIN_ID=int(os.getenv("ADMIN_ID","0")); DATABASE_URL=os.getenv("DATABASE_URL","")
 SESSION_SECRET=os.getenv("SESSION_SECRET",""); FREE_CHAPTERS=int(os.getenv("FREE_CHAPTERS","4"))
 VODAFONE_NUMBER=os.getenv("VODAFONE_NUMBER","01033828612"); PRICE_TEXT=os.getenv("PRICE_TEXT","30 جنيه")
