@@ -6,7 +6,10 @@ script against a private copy on a trusted machine or a private host volume.
 import argparse
 import json
 import os
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 import psycopg
 
@@ -92,7 +95,7 @@ def import_bank(html_path: Path, year_code: str, subject_name: str) -> dict:
         if not subject:
             raise ValueError("المادة غير موجودة داخل السنة المحددة.")
         chapters = {
-            row[0]: row[1] for row in conn.execute(
+            row[1]: row[0] for row in conn.execute(
                 """SELECT id, chapter_number FROM curriculum_chapters
                    WHERE subject_id=%s AND is_active""",
                 (subject[0],)
