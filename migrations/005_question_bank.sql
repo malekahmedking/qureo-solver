@@ -24,3 +24,5 @@ CREATE INDEX IF NOT EXISTS question_bank_verified_chapter_idx
   ON question_bank (chapter_id, status);
 CREATE INDEX IF NOT EXISTS question_bank_question_trgm_idx
   ON question_bank USING GIN (normalized_question gin_trgm_ops);
+
+ALTER TABLE question_bank ADD COLUMN IF NOT EXISTS metadata JSONB NOT NULL DEFAULT '{}'::jsonb;
