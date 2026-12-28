@@ -44,3 +44,29 @@ The bot now stores curriculum in its local SQLite database. Add each school year
 Use the same year code when adding its subjects and chapters. Students open **المناهج والفصول**, choose their school year, subject, and chapter. The bot counts each distinct chapter only once per student. The first `FREE_CHAPTERS` distinct chapters are available without payment; after that, the bot displays the 30 EGP Vodafone Cash instructions and accepts a payment-proof image for administrator review.
 
 This curriculum navigation is a working catalog and access counter, not an AI tutor or an integration that submits school assessments. Chapter explanations and practice content still need a separately implemented educational service.
+
+
+## AI-assisted question learning engine
+
+The `feature/ai-question-engine` branch adds a shared PostgreSQL question bank and connects both the portal tutor and Telegram text questions to the same engine.
+
+Flow:
+1. Search verified answers for the selected chapter (exact normalized Arabic match first, then conservative PostgreSQL trigram similarity).
+2. If no verified match exists, ask Gemini for a teaching explanation.
+3. Send the draft through a separate Gemini review prompt.
+4. Save it as reusable only when both model checks pass the configured confidence threshold; otherwise return it for the current learning session without adding it to the verified bank.
+5. Future matching questions in that chapter are served from PostgreSQL without another AI call.
+
+This automated review is a quality filter, not a guarantee of correctness. Keep the threshold conservative and review student feedback. Do not use this tutor to complete graded assessments on a student's behalf.
+
+### Required hosting configuration
+
+Both the web portal and Telegram bot must use the **same** managed PostgreSQL `DATABASE_URL`. Add these private environment variables to both services:
+
+- `DATABASE_URL`: same PostgreSQL connection string on both services.
+- `GEMINI_API_KEY`: private Gemini API key.
+- `GEMINI_MODEL`: model identifier enabled for the Gemini API project (defaults to `gemini-2.5-flash`).
+- Optional `QUESTION_MATCH_THRESHOLD`: defaults to `0.88`.
+- Optional `ANSWER_VERIFY_THRESHOLD`: defaults to `0.92`.
+
+The portal and bot startup migration lists now include `005_question_bank.sql`. The bot needs PostgreSQL configured; its local SQLite fallback does not contain the shared question-bank schema. Never commit API keys or database credentials.
