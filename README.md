@@ -1,14 +1,14 @@
 # Qureo Learning Portal + Telegram Bot
 
-This repository contains the Telegram bot and the first pieces of the shared-account migration.
+This repository contains the Qureo learning portal and Telegram bot.
 
-## Current status
+## Current status on this branch
 
-- Telegram bot: button-based home menu for opening the portal, viewing account status, subscription information, and educational-help boundaries.
-- Admin: existing manual payment-proof review and subscription grant/revoke commands.
-- Database: the current bot still uses local SQLite. The PostgreSQL migration in `migrations/001_shared_accounts.sql` is a schema foundation; it is **not yet wired into the bot or website**.
-- Website: the live NimbusApps site is not part of this repository, so its frontend cannot be safely changed from this codebase yet.
-- Learning scope: explanations, practice, and review only; no automated submission or completion of school assessments on a student's behalf.
+- Telegram bot: fixed-button menu, curriculum navigation, manual payment review, and text-question tutor after a chapter is selected.
+- Portal: Telegram sign-in, chapter access, payment proof review, and the same tutor endpoint.
+- Database: both services use the shared PostgreSQL adapter when `DATABASE_URL` is set. Local SQLite remains only as a development fallback and does not provide the shared tutor bank.
+- AI tutor: search the verified chapter question bank first; use Gemini for new questions and a second review pass before saving reusable answers.
+- Learning scope: explanations, practice, and review only; the tutor does not log into external Qureo accounts or complete graded assessments for students.
 
 ## Bot configuration
 
@@ -16,7 +16,7 @@ Set these as private environment variables in the bot host (do not commit real v
 
 - `BOT_TOKEN`: Telegram bot token.
 - `ADMIN_ID`: numeric Telegram ID of the administrator.
-- `SITE_URL`: portal URL (defaults to the current NimbusApps address).
+- `SITE_URL`: public portal URL (defaults to the current Blitz address).
 - `FREE_CHAPTERS`: initial free allowance (defaults to 4).
 - `VODAFONE_NUMBER` and `PRICE_TEXT`: payment instructions. Defaults are `01033828612` and `30 جنيه`; override them only in private host settings when needed.
 
@@ -25,10 +25,10 @@ Install dependencies with `pip install -r requirements.txt`, then run `python bo
 ## Shared database rollout (not deployed)
 
 1. Provision one managed PostgreSQL database.
-2. Apply `migrations/001_shared_accounts.sql` once.
-3. Implement and deploy the authenticated web API.
-4. Migrate both the website and bot to the same `DATABASE_URL`.
-5. Test account linking, atomic usage limits, and admin payment review before enabling paid access.
+2. Set the same `DATABASE_URL` on both portal and bot services.
+3. Set `SESSION_SECRET` and `BOT_TOKEN` on the portal; set `BOT_TOKEN` and `ADMIN_ID` on the bot.
+4. Set `GEMINI_API_KEY` and `GEMINI_MODEL` on both services.
+5. Both service startup paths apply the repository migrations. Test account linking, chapter access, tutor responses, and payment review before enabling paid access.
 
 Do not put database credentials, bot tokens, external account passwords, or payment secrets in source control. Do not collect or store students' external Qureo passwords.
 
@@ -43,7 +43,7 @@ The bot now stores curriculum in its local SQLite database. Add each school year
 
 Use the same year code when adding its subjects and chapters. Students open **المناهج والفصول**, choose their school year, subject, and chapter. The bot counts each distinct chapter only once per student. The first `FREE_CHAPTERS` distinct chapters are available without payment; after that, the bot displays the 30 EGP Vodafone Cash instructions and accepts a payment-proof image for administrator review.
 
-This curriculum navigation is a working catalog and access counter, not an AI tutor or an integration that submits school assessments. Chapter explanations and practice content still need a separately implemented educational service.
+This curriculum catalog is dynamic; each year can have its own subjects and chapter count. The AI tutor is implemented on this feature branch and is limited to explanations and practice, not assessment submission.
 
 
 ## AI-assisted question learning engine
