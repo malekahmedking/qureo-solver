@@ -14,6 +14,7 @@ CREATE TABLE IF NOT EXISTS question_bank (
   source TEXT NOT NULL DEFAULT 'ai'
     CHECK (source IN ('ai', 'admin', 'import')),
   model_name TEXT,
+  metadata JSONB NOT NULL DEFAULT '{}'::jsonb,
   hit_count BIGINT NOT NULL DEFAULT 0,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
