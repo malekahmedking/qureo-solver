@@ -8,6 +8,7 @@ from psycopg.rows import dict_row
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel
+import learning_engine
 
 ROOT=Path(__file__).resolve().parent.parent
 BOT_TOKEN=os.getenv("BOT_TOKEN",""); BOT_USERNAME=os.getenv("BOT_USERNAME","qureo_solve_1_bot")
@@ -28,7 +29,7 @@ def db():
     finally: conn.close()
 
 def migrate():
-    for name in ("001_shared_accounts.sql","002_dynamic_curriculum.sql","003_portal_runtime.sql","004_bot_shared_accounts.sql"):
+    for name in ("001_shared_accounts.sql","002_dynamic_curriculum.sql","003_portal_runtime.sql","004_bot_shared_accounts.sql","005_question_bank.sql"):
         with db() as c: c.execute((ROOT/"migrations"/name).read_text(encoding="utf-8"))
 
 def valid_telegram(data):
@@ -198,34 +199,23 @@ def add_chapter(p:ChapterIn,req:Request):
 @app.post("/api/tutor")
 def tutor(p:TutorIn,req:Request):
     u=user_for(req)
-    api_key=os.getenv("OPENAI_API_KEY","")
-    model=os.getenv("OPENAI_MODEL","")
-    if not api_key or not model:
-        raise HTTPException(503,"خدمة المساعدة الذكية لم يتم إعداد مفتاحها بعد.")
     question=p.question.strip()
     if not question or len(question)>5000:
         raise HTTPException(400,"اكتب سؤالك في حدود 5000 حرف.")
     with db() as c:
-        ch=c.execute("""SELECT ch.title,s.name AS subject_name,y.name AS year_name
-        FROM curriculum_chapters ch JOIN curriculum_subjects s ON s.id=ch.subject_id
-        JOIN curriculum_years y ON y.id=s.curriculum_year_id WHERE ch.id=%s AND ch.is_active""",(p.chapter_id,)).fetchone()
-        allowed=c.execute("SELECT 1 FROM chapter_access WHERE app_user_id=%s AND chapter_id=%s",(u["id"],p.chapter_id)).fetchone()
-    if not ch or not allowed:
+        allowed=c.execute(
+            "SELECT 1 FROM chapter_access WHERE app_user_id=%s AND chapter_id=%s",
+            (u["id"],p.chapter_id)
+        ).fetchone()
+    if not allowed:
         raise HTTPException(403,"افتح الفصل من قائمة المناهج أولاً.")
-    body={"model":model,"messages":[
-        {"role":"system","content":"أنت مدرس مساعد ودود باللغة العربية. اشرح المفاهيم خطوة بخطوة، واستخدم مثالاً تعليمياً جديداً، ثم اسأل الطالب سؤال تدريب قصير. إذا أرسل الطالب سؤال اختبار أو تقييم مدرسي مطلوب منه حله، ساعده على فهم الفكرة ووجهه بخطوات وتلميحات بدلاً من تقديم إجابة جاهزة للتسليم. لا تدّعِ أنك دخلت منصة خارجية أو أكملت نشاطاً نيابة عنه. كن واضحاً إذا كانت المعلومات غير كافية."},
-        {"role":"user","content":f"السنة: {ch['year_name']}\nالمادة: {ch['subject_name']}\nالفصل: {ch['title']}\nطلب الطالب: {question}"}
-    ],"temperature":0.4}
-    request=urllib.request.Request("https://api.openai.com/v1/chat/completions",data=json.dumps(body).encode(),headers={"Authorization":"Bearer "+api_key,"Content-Type":"application/json"},method="POST")
     try:
-        with urllib.request.urlopen(request,timeout=45) as response:
-            result=json.loads(response.read().decode())
-        answer=result["choices"][0]["message"]["content"]
-    except urllib.error.HTTPError as e:
-        raise HTTPException(502,"تعذّر الاتصال بخدمة الشرح الذكي. راجع إعداد المفتاح أو رصيد الخدمة.")
+        result=learning_engine.answer_question(p.chapter_id,question)
+    except learning_engine.LearningServiceError as exc:
+        raise HTTPException(503,str(exc))
     except Exception:
-        raise HTTPException(502,"خدمة الشرح الذكي لم تستطع إكمال الطلب حالياً.")
-    return {"answer":answer}
+        raise HTTPException(502,"تعذّر إكمال الشرح حاليًا. حاول مرة أخرى.")
+    return result
 
 @app.get("/health")
 def health():
